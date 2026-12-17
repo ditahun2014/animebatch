@@ -85,13 +85,45 @@
       .filter(Boolean).join(' ').toLowerCase();
     return q.toLowerCase().split(/\s+/).every(function (w) { return hay.indexOf(w) !== -1; });
   }
+  // Ranking berjenjang, prioritas judul yang tampil: judul diawali query,
+  // kata di judul diawali query, judul mengandung query, alias diawali
+  // query, alias mengandung query, terakhir genre. Di dalam satu tingkat
+  // urut abjad judul biar hasilnya bisa ditebak.
+  function normText(s) {
+    return String(s == null ? '' : s).toLowerCase().normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9']+/g, ' ')
+      .replace(/\s+/g, ' ').trim();
+  }
+  function searchRank(item, q) {
+    var title = normText(item.title);
+    var aliases = [item.titleId, item.titleEnglish, item.altTitle, item.titleJapanese]
+      .filter(Boolean).map(normText);
+    if (title.indexOf(q) === 0) return 0;
+    if (title.split(' ').some(function (w) { return w.indexOf(q) === 0; })) return 1;
+    if (title.indexOf(q) !== -1) return 2;
+    if (aliases.some(function (x) { return x.indexOf(q) === 0; })) return 3;
+    if (aliases.some(function (x) { return x.indexOf(q) !== -1; })) return 4;
+    var words = q.split(' ');
+    if (words.length > 1 && words.every(function (w) { return title.indexOf(w) !== -1; })) return 2;
+    if (words.length > 1 && words.every(function (w) { return aliases.join(' ').indexOf(w) !== -1; })) return 4;
+    if ((item.genres || []).some(function (g) { return normText(g).indexOf(q) !== -1; })) return 5;
+    return -1;
+  }
+  function searchItems(items, rawQuery) {
+    var q = normText(rawQuery);
+    if (!q) return items;
+    return items.map(function (item) { return { item: item, rank: searchRank(item, q) }; })
+      .filter(function (x) { return x.rank >= 0; })
+      .sort(function (a, b) { return a.rank - b.rank || a.item.title.localeCompare(b.item.title); })
+      .map(function (x) { return x.item; });
+  }
   if (searchInput && dropdown) {
     searchInput.addEventListener('input', function () {
       var q = searchInput.value.trim();
-      if (q.length < 2) { hideDropdown(); return; }
+      if (q.length < 1) { hideDropdown(); return; }
       loadIndex().then(function (items) {
         if (searchInput.value.trim() !== q) return;
-        var hits = items.filter(function (it) { return matches(it, q); }).slice(0, 7);
+        var hits = searchItems(items, q).slice(0, 7);
         dropdown.innerHTML = hits.length
           ? hits.map(function (it) {
               return '<a href="/anime/' + it.slug + '/"><img src="' + esc(it.posterUrl) + '" alt="" loading="lazy">' +
@@ -333,7 +365,7 @@
     var titleEl = $('#searchTitle');
     if (titleEl) titleEl.textContent = q ? 'Hasil pencarian: “' + q + '”' : 'Pencarian';
     loadIndex().then(function (items) {
-      var found = q ? applyFilters(items, { q: q, order: 'rating' }) : [];
+      var found = q ? searchItems(items, q) : [];
       var count = $('#searchCount');
       if (count) count.textContent = q ? found.length + ' anime ditemukan' : 'Ketik kata kunci di kotak pencarian di atas.';
       renderPaged(searchResults, found, 1);
