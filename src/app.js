@@ -10,12 +10,34 @@
     });
   };
 
+
+  /* ---------- Ikon SVG orisinal (stroke, viewBox 24) ---------- */
+  var ICON_PATHS = {
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M18.7 5.3 17 7M7 17l-1.7 1.7"/>',
+    moon: '<path d="M20.6 14.2A8.8 8.8 0 0 1 9.8 3.4a8.8 8.8 0 1 0 10.8 10.8Z"/>',
+    flame: '<path d="M12 21.5c4.2 0 6.8-2.7 6.8-6.3 0-2.9-1.9-5-3.4-6.8C14 6.7 13.1 5 13.1 2.5c-2.9 1.9-4.8 4.5-4.8 7-.9-.7-1.6-1.6-2-2.9C5.1 8.1 4.4 9.9 4.4 12c0 5.6 3.4 9.5 7.6 9.5Z"/><path d="M12 21.5c-1.9 0-3.2-1.3-3.2-3 0-1.4.9-2.4 1.7-3.3.6-.7 1.1-1.4 1.3-2.4 1.6 1.2 3.4 3 3.4 5.7 0 1.7-1.3 3-3.2 3Z"/>',
+    play: '<path d="M8 5.2v13.6c0 .8.9 1.3 1.6.9l10.2-6.8c.6-.4.6-1.4 0-1.8L9.6 4.3C8.9 3.9 8 4.4 8 5.2Z" fill="currentColor" stroke="none"/>',
+    bookmark: '<path d="M6.5 3.5h11V21L12 16.8 6.5 21Z"/>',
+    check: '<path d="m4.5 12.8 5 5L19.5 6.8"/>',
+    chevL: '<path d="m14.5 5.5-6.5 6.5 6.5 6.5"/>',
+    chevR: '<path d="m9.5 5.5 6.5 6.5-6.5 6.5"/>'
+  };
+  function icon(name) {
+    return '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
+      'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' +
+      ICON_PATHS[name] + '</svg>';
+  }
+  function starSvg() {
+    return '<svg class="star-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">' +
+      '<path d="m12 3.1 2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.9l-5.4 2.9 1.1-6.1L3.2 9.5l6.1-.8Z"/></svg>';
+  }
+
   /* ---------- Mode gelap/terang (gelap default) ---------- */
   var toggle = $('#modeToggle');
   function syncToggle() {
     if (!toggle) return;
     var dark = document.documentElement.getAttribute('data-theme') !== 'light';
-    toggle.querySelector('.knob').textContent = dark ? '☀' : '☾';
+    toggle.querySelector('.knob').innerHTML = icon(dark ? 'sun' : 'moon');
     toggle.setAttribute('aria-label', dark ? 'Aktifkan mode terang' : 'Aktifkan mode gelap');
     toggle.setAttribute('aria-pressed', String(!dark));
   }
@@ -73,8 +95,8 @@
         dropdown.innerHTML = hits.length
           ? hits.map(function (it) {
               return '<a href="/anime/' + it.slug + '/"><img src="' + esc(it.posterUrl) + '" alt="" loading="lazy">' +
-                '<span><span class="sd-title">' + esc(it.title) + '</span><br>' +
-                '<span class="sd-meta">' + esc(it.type) + ' • ' + esc(it.status) + ' • ★ ' + Number(it.rating).toFixed(2) + '</span><br>' +
+                '<span class="sd-text"><span class="sd-title">' + esc(it.title) + '</span><br>' +
+                '<span class="sd-meta">' + esc(it.type) + ' • ' + esc(it.status) + ' • <span class="star-ico star-inline">' + starSvg() + '</span> ' + Number(it.rating).toFixed(2) + '</span><br>' +
                 '<span class="sd-genres">' + esc((it.genres || []).join(', ')) + '</span></span></a>';
             }).join('')
           : '<div class="sd-empty">Tidak ada hasil untuk “' + esc(q) + '”.</div>';
@@ -176,7 +198,7 @@
     function syncBm() {
       var saved = getBookmarks().indexOf(slug) !== -1;
       bmBtn.classList.toggle('saved', saved);
-      bmBtn.textContent = saved ? '✓ Bookmarked' : '🔖 Bookmark';
+      bmBtn.innerHTML = saved ? icon('check') + ' Bookmarked' : icon('bookmark') + ' Bookmark';
       bmBtn.setAttribute('aria-pressed', String(saved));
     }
     syncBm();
@@ -194,7 +216,9 @@
     var v = (Number(rating) || 0) / 2, out = '';
     for (var i = 1; i <= 5; i++) {
       var cls = v >= i - 0.25 ? 'full' : (v >= i - 0.75 ? 'half' : '');
-      out += '<span class="st ' + cls + '">★</span>';
+      out += cls === 'half'
+        ? '<span class="st half">' + starSvg() + '<span class="st-fill">' + starSvg() + '</span></span>'
+        : '<span class="st ' + cls + '">' + starSvg() + '</span>';
     }
     return '<span class="stars" aria-hidden="true">' + out + '</span>';
   }
@@ -202,12 +226,12 @@
     var typeCls = it.type === 'Movie' ? 'type-movie' : (it.type === 'OVA' ? 'type-ova' : 'type-tv');
     var badge = it.status === 'Completed'
       ? '<span class="ribbon">COMPLETED</span>'
-      : (it.rating >= 7.8 ? '<span class="flame-badge" title="Sedang hot">🔥</span>' : '');
+      : (it.rating >= 7.8 ? '<span class="flame-badge" title="Sedang hot" aria-label="Sedang hot">' + icon('flame') + '</span>' : '');
     var ep = it.type === 'Movie' ? 'Movie' : 'Episode ' + it.latestEpisode;
     return '<article class="anime-card"><a class="card-poster" href="/anime/' + it.slug + '/">' +
       '<img src="' + esc(it.posterUrl) + '" alt="Poster ' + esc(it.title) + '" loading="lazy">' + badge +
       '<span class="type-badge ' + typeCls + '">' + esc(it.type) + '</span>' +
-      '<span class="card-overlay"><span class="play-circle">▶</span></span></a>' +
+      '<span class="card-overlay"><span class="play-circle" aria-hidden="true">' + icon('play') + '</span></span></a>' +
       '<h3 class="card-title"><a href="/anime/' + it.slug + '/">' + esc(it.title) + '</a></h3>' +
       '<div class="card-episode">' + ep + '</div>' +
       '<div class="card-rating">' + stars(it.rating) + '<span>' + Number(it.rating).toFixed(2) + '</span></div></article>';
@@ -241,13 +265,13 @@
       : '<p style="color:var(--muted)">Tidak ada anime yang cocok dengan filter tersebut. Coba longgarkan filternya.</p>';
     if (pages > 1) {
       html += '<nav class="pagination" aria-label="Pagination hasil">';
-      if (page > 1) html += '<a href="#" data-page="' + (page - 1) + '" aria-label="Sebelumnya">‹</a>';
+      if (page > 1) html += '<a href="#" data-page="' + (page - 1) + '" aria-label="Sebelumnya">' + icon('chevL') + '</a>';
       for (var p = 1; p <= pages; p++) {
         html += p === page
           ? '<span class="current" aria-current="page">' + p + '</span>'
           : '<a href="#" data-page="' + p + '">' + p + '</a>';
       }
-      if (page < pages) html += '<a href="#" data-page="' + (page + 1) + '" aria-label="Berikutnya">›</a>';
+      if (page < pages) html += '<a href="#" data-page="' + (page + 1) + '" aria-label="Berikutnya">' + icon('chevR') + '</a>';
       html += '</nav>';
     }
     wrap.innerHTML = html;
